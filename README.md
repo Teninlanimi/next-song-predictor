@@ -24,6 +24,7 @@ Spotify JSON files or a CSV into the sidebar. The files are read on your own com
 | Tab | What it shows |
 |---|---|
 | 🎶 Your listening | Plays, songs, artists and hours listened; plays per week; top artists; a day × hour heatmap of when you listen |
+| 🎁 Year Rewind | Your last 12 months as story cards: minutes listened, top artists and songs, your most-repeated song in one day, your longest session, a listening personality (Night Owl, Early Bird…), and your most predictable song-to-song move |
 | 🔮 Predict next song | Pick a song you just played and see the model's top 10 next guesses with confidence, next to what you actually played after it before |
 | 🏆 Model scoreboard | Every model's top-1 and top-10 hit rate on your most recent sessions, plus which features the ranker leans on |
 | 🌊 Song flow | A Sankey diagram of which artist you move to next |
@@ -121,6 +122,7 @@ nextsong/synth.py     synthetic listening history generator
 nextsong/models.py    baselines, Markov chain, candidate generation + GBM ranker
 nextsong/evaluate.py  hit@k, MRR, repeat / coverage slices
 nextsong/pipeline.py  clean -> split -> train -> evaluate -> refit, shared by CLI and app
+nextsong/wrapped.py   Year Rewind stats (top artists/songs, on repeat, personality, ...)
 app.py                Streamlit dashboard (theme in .streamlit/config.toml)
 export_web.py         bake results into web/data.json for the static site
 web/                  static pink & purple dashboard deployed to Vercel

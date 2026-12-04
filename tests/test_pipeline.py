@@ -41,6 +41,21 @@ def test_contexts_never_see_the_future():
         assert sum(ctx.recent.values()) <= idx
 
 
+def test_rewind_counts_top_artist_and_repeats():
+    from nextsong.wrapped import rewind
+    plays = add_sessions(pd.DataFrame({
+        "ts": pd.date_range("2026-03-01 21:00", periods=6, freq="3min"),
+        "artist": ["Tems", "Tems", "Tems", "Asake", "Tems", "Asake"],
+        "track_name": ["Free Mind", "Free Mind", "Free Mind", "Lonely", "Me & U", "Lonely"],
+        "ms_played": 120_000.0,
+    }).assign(track=lambda d: d.artist + " - " + d.track_name))
+    r = rewind(plays)
+    assert r["minutes"] == 12
+    assert r["top_artists"][0] == {"name": "Tems", "plays": 4, "minutes": 8}
+    assert r["on_repeat"]["name"] == "Free Mind" and r["on_repeat"]["count"] == 3
+    assert r["persona"] == "Night Owl"
+
+
 def test_markov_predicts_seen_transition_first():
     plays = add_sessions(pd.DataFrame({
         "ts": pd.date_range("2026-01-01", periods=6, freq="3min"),

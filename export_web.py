@@ -21,6 +21,7 @@ from nextsong import pipeline
 from nextsong.data import load_history
 from nextsong.models import Context, context_now
 from nextsong.synth import make_history
+from nextsong.wrapped import rewind
 
 FEATURE_LABELS = {
     "p_trans": "How often it followed the last song", "log_trans": "Times it followed (count)",
@@ -110,6 +111,7 @@ def main():
         "importance": [[FEATURE_LABELS.get(f, f), round(v * 100, 1)] for f, v in res.importance.items()],
         "flows": artist_flows(plays),
         "last_played": plays["track"].iloc[-1],
+        "rewind": rewind(plays),
         "predictions": predictions_after_each_song(res),
     }
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)

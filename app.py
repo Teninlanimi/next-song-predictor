@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import hashlib
+import html
 import tempfile
 from collections import Counter
 from pathlib import Path
@@ -18,6 +19,7 @@ from nextsong import pipeline
 from nextsong.data import load_history
 from nextsong.models import context_now
 from nextsong.synth import make_history
+from nextsong.wrapped import rewind
 
 # ---------------------------------------------------------------------------
 # Palette (checked for colour-blind separation and contrast on the dark surface)
@@ -138,8 +140,8 @@ if source == "Demo data":
     st.write("")
 
 plays = res.plays
-tab_listen, tab_predict, tab_score, tab_flow = st.tabs(
-    ["🎶 Your listening", "🔮 Predict next song", "🏆 Model scoreboard", "🌊 Song flow"])
+tab_listen, tab_rewind, tab_predict, tab_score, tab_flow = st.tabs(
+    ["🎶 Your listening", "🎁 Year Rewind", "🔮 Predict next song", "🏆 Model scoreboard", "🌊 Song flow"])
 
 # ---------------------------------------------------------------------------
 # Tab 1 — listening overview
@@ -192,6 +194,54 @@ with tab_listen:
 # ---------------------------------------------------------------------------
 # Tab 2 — predict
 # ---------------------------------------------------------------------------
+with tab_rewind:
+    R = rewind(plays)
+    e = html.escape
+    GRADS = [f"linear-gradient(160deg, {PINK}, {PURPLE})", "linear-gradient(200deg, #3b1670, #f0479a 120%)",
+             f"linear-gradient(160deg, {PURPLE}, #2a1745)", "linear-gradient(140deg, #ff7ab8, #b14fe0 60%, #3b1670)"]
+
+    def card(i: int, kicker: str, body: str) -> str:
+        return (f'<div style="background:{GRADS[i % 4]};border-radius:20px;padding:22px 22px 18px;color:#fff;'
+                f'min-height:250px;margin-bottom:16px">'
+                f'<div style="font-size:.74rem;letter-spacing:.14em;text-transform:uppercase;opacity:.85">{e(kicker)}</div>'
+                f'{body}</div>')
+
+    big = lambda t: f'<div style="font-size:2.1rem;font-weight:800;line-height:1.05;margin:6px 0">{e(t)}</div>'
+    mid = lambda t: f'<div style="font-size:1.25rem;font-weight:700;line-height:1.2;margin:4px 0">{e(t)}</div>'
+    sub = lambda t: f'<div style="opacity:.92;margin:2px 0">{e(t)}</div>'
+    rows = lambda items: "".join(
+        f'<div style="display:flex;gap:10px;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.16)">'
+        f'<b>{i + 1}</b><span>{e(a)}<br><small style="opacity:.8">{e(b)}</small></span>'
+        f'<span style="margin-left:auto;opacity:.85;font-size:.85rem">{e(c)}</span></div>'
+        for i, (a, b, c) in enumerate(items))
+    hour = R["peak_hour"]
+    mv = R["favourite_move"]
+
+    cards = [
+        ("Time well spent", sub("You listened for") + big(f"{R['minutes']:,} minutes")
+         + sub(f"That's {R['days']} whole days of music, across {R['plays']:,} plays.")),
+        ("Your number one", sub("Your top artist was") + big(R["top_artists"][0]["name"])
+         + sub(f"{R['top_artists'][0]['plays']:,} plays, {R['top_artist_share']}% of everything you played.")),
+        ("Your top songs", rows([(s["name"], s["artist"], f"{s['plays']:,} plays") for s in R["top_songs"]])),
+        ("Top artists", rows([(a["name"], f"{a['minutes']:,} minutes", f"{a['plays']:,} plays") for a in R["top_artists"]])),
+        ("On repeat", sub(f"On {R['on_repeat']['date']} you played") + mid(R["on_repeat"]["name"])
+         + sub(f"by {R['on_repeat']['artist']}") + big(f"{R['on_repeat']['count']} times") + sub("in a single day.")),
+        ("Marathon", sub("Your longest listening session ran") + big(f"{R['longest_session']['minutes']:,} min")
+         + sub(f"{R['longest_session']['songs']} songs back to back on {R['longest_session']['date']}.")),
+        ("Your listening personality", sub("You're an") + big(R["persona"]) + sub(R["persona_text"])
+         + sub(f"Peak hour {hour % 12 or 12}{'am' if hour < 12 else 'pm'} · busiest day {R['busiest_day']} · "
+               f"biggest month {R['top_month']['name']} · {R['loyalty']}% of plays were your top 10 songs")),
+    ]
+    if mv["from"]:
+        cards.append(("Your most predictable move", sub("After") + mid(mv["from"]) + sub(f"by {mv['from_artist']}, you went to")
+                      + mid(mv["to"]) + sub(f"by {mv['to_artist']} — {mv['count']} times. That's what the model learns.")))
+
+    st.markdown(f"##### Your year in music <small style='color:{TEXT_2}'>· {R['range'][0]} – {R['range'][1]}</small>",
+                unsafe_allow_html=True)
+    cols = st.columns(2)
+    for i, (kicker, body) in enumerate(cards):
+        cols[i % 2].markdown(card(i, kicker, body), unsafe_allow_html=True)
+
 with tab_predict:
     model = res.final
     tracks_by_pop = model.stats.ranked

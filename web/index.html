@@ -63,6 +63,55 @@
   .controls { display: flex; flex-wrap: wrap; gap: 18px 28px; align-items: center; margin-bottom: 8px; }
   .controls label { font-size: .9rem; color: var(--text-2); display: flex; align-items: center; gap: 10px; }
   input[type="range"], input[type="checkbox"] { accent-color: var(--pink); }
+  /* ---- Year Rewind story cards ---- */
+  .story {
+    position: relative; width: 100%; max-width: 420px; aspect-ratio: 9 / 15; margin: 0 auto;
+    border-radius: 22px; overflow: hidden; outline: none; user-select: none;
+    box-shadow: 0 18px 50px rgba(240, 71, 154, .18);
+  }
+  .story:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+  .bars { position: absolute; top: 12px; left: 14px; right: 14px; display: flex; gap: 4px; z-index: 3; }
+  .bars span { flex: 1; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .3); }
+  .bars span.done { background: #fff; }
+  .slide {
+    position: absolute; inset: 0; padding: 48px 26px 30px; display: flex; flex-direction: column;
+    justify-content: center; gap: 10px; color: #fff; animation: pop .35s ease;
+  }
+  @keyframes pop { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .slide { animation: none; } }
+  .bg-0 { background: linear-gradient(160deg, #f0479a 0%, #8f5cf7 100%); }
+  .bg-1 { background: linear-gradient(200deg, #3b1670 0%, #f0479a 120%); }
+  .bg-2 { background: linear-gradient(160deg, #8f5cf7 0%, #2a1745 100%); }
+  .bg-3 { background: linear-gradient(140deg, #ff7ab8 0%, #b14fe0 60%, #3b1670 100%); }
+  .slide .kicker { font-size: .78rem; letter-spacing: .14em; text-transform: uppercase; opacity: .85; }
+  .slide .huge { font-size: clamp(2.4rem, 11vw, 3.6rem); font-weight: 800; line-height: 1.02; }
+  .slide .big { font-size: clamp(1.4rem, 6vw, 1.9rem); font-weight: 750; line-height: 1.15; }
+  .slide .sub { font-size: 1.02rem; opacity: .92; }
+  .slide ol { margin: 6px 0 0; padding: 0; list-style: none; counter-reset: n; }
+  .slide li {
+    counter-increment: n; display: flex; gap: 12px; align-items: baseline; padding: 7px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, .16); font-size: 1rem;
+  }
+  .slide li::before { content: counter(n); font-weight: 800; font-size: 1.25rem; min-width: 1.1em; }
+  .slide li small { opacity: .8; display: block; font-size: .82rem; }
+  .slide li .n { margin-left: auto; opacity: .85; font-size: .85rem; white-space: nowrap; }
+  .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+  .fact { background: rgba(255, 255, 255, .13); border-radius: 12px; padding: 10px 12px; }
+  .fact b { display: block; font-size: 1.15rem; }
+  .fact span { font-size: .78rem; opacity: .85; }
+  .summary h4 { margin: 8px 0 2px; font-size: .78rem; letter-spacing: .1em; text-transform: uppercase; opacity: .85; }
+  .summary p { margin: 0; font-size: .92rem; line-height: 1.55; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .summary.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .summary.cols > div { min-width: 0; }
+  .tap { position: absolute; top: 0; bottom: 0; width: 35%; background: none; border: 0; cursor: pointer; z-index: 2; }
+  .tap.prev { left: 0; } .tap.next { right: 0; width: 65%; }
+  .story-nav { display: flex; justify-content: space-between; align-items: center; max-width: 420px; margin: 14px auto 0; }
+  .btn {
+    background: var(--surface-2); color: var(--text); border: 1px solid rgba(143, 92, 247, .5);
+    border-radius: 999px; padding: 8px 16px; font: inherit; font-size: .9rem; cursor: pointer;
+  }
+  .btn.primary { background: linear-gradient(120deg, var(--pink), var(--purple)); border: 0; color: #fff; }
+  .btn:disabled { opacity: .4; cursor: default; }
   footer { margin-top: 40px; color: var(--text-2); font-size: .82rem; }
   footer a { color: #ffc2e1; }
 </style>
@@ -81,6 +130,7 @@
 
   <nav class="tabs" role="tablist">
     <button class="tab" role="tab" aria-selected="true" data-tab="listen">🎶 Listening</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="rewind">🎁 Year Rewind</button>
     <button class="tab" role="tab" aria-selected="false" data-tab="predict">🔮 Predict next song</button>
     <button class="tab" role="tab" aria-selected="false" data-tab="score">🏆 Model scoreboard</button>
     <button class="tab" role="tab" aria-selected="false" data-tab="flow">🌊 Song flow</button>
@@ -93,6 +143,20 @@
     <div class="grid2">
       <div><h3>Top artists</h3><div class="chart" id="artists"></div></div>
       <div><h3>When they listen</h3><div class="chart" id="heat"></div></div>
+    </div>
+  </section>
+
+  <section class="panel" id="rewind" role="tabpanel" hidden>
+    <div class="story" id="story" tabindex="0" aria-roledescription="slideshow" aria-label="Year Rewind">
+      <div class="bars" id="story-bars"></div>
+      <div class="slide" id="slide" aria-live="polite"></div>
+      <button class="tap prev" id="story-prev" aria-label="Previous card"></button>
+      <button class="tap next" id="story-next" aria-label="Next card"></button>
+    </div>
+    <div class="story-nav">
+      <button class="btn" id="btn-prev">← Back</button>
+      <span class="caption" id="story-count"></span>
+      <button class="btn primary" id="btn-next">Next →</button>
     </div>
   </section>
 
@@ -299,7 +363,105 @@ function drawFlow() {
   render();
 }
 
-const DRAW = { listen: drawListen, predict: drawPredict, score: drawScore, flow: drawFlow };
+// ---------------------------------------------------------------- Year Rewind
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function list(items) {
+  const ol = el("ol");
+  items.forEach(([title, small, n]) => {
+    const li = el("li"), t = el("div");
+    t.append(document.createTextNode(title), el("small", "", small));
+    li.append(t, el("span", "n", n));
+    ol.append(li);
+  });
+  return ol;
+}
+function facts(items) {
+  const g = el("div", "facts");
+  items.forEach(([b, s]) => { const f = el("div", "fact"); f.append(el("b", "", b), el("span", "", s)); g.append(f); });
+  return g;
+}
+const hourLabel = h => (h % 12 || 12) + (h < 12 ? "am" : "pm");
+
+function rewindSlides(R) {
+  const a1 = R.top_artists[0], s1 = R.top_songs[0], mv = R.favourite_move;
+  const slides = [
+    () => [el("div", "kicker", R.range[0] + " – " + R.range[1]), el("div", "huge", "Your year in music"),
+           el("div", "sub", "Tap or press → to see how it went.")],
+    () => [el("div", "kicker", "Time well spent"), el("div", "sub", "You listened for"),
+           el("div", "huge", fmt(R.minutes) + " minutes"),
+           el("div", "sub", "That's " + R.days + " whole days of music, across " + fmt(R.plays) + " plays.")],
+    () => [el("div", "kicker", "Your number one"), el("div", "sub", "Your top artist was"), el("div", "huge", a1.name),
+           el("div", "sub", fmt(a1.plays) + " plays, " + R.top_artist_share + "% of everything you played."),
+           list(R.top_artists.slice(1).map(a => [a.name, fmt(a.minutes) + " minutes", fmt(a.plays) + " plays"]))],
+    () => [el("div", "kicker", "Your top songs"), el("div", "big", s1.name + " led the way"),
+           list(R.top_songs.map(s => [s.name, s.artist, fmt(s.plays) + " plays"]))],
+    () => [el("div", "kicker", "On repeat"), el("div", "sub", "On " + R.on_repeat.date + " you played"),
+           el("div", "big", R.on_repeat.name), el("div", "sub", "by " + R.on_repeat.artist),
+           el("div", "huge", R.on_repeat.count + " times"), el("div", "sub", "in a single day. No regrets.")],
+    () => [el("div", "kicker", "Marathon"), el("div", "sub", "Your longest listening session ran"),
+           el("div", "huge", fmt(R.longest_session.minutes) + " min"),
+           el("div", "sub", R.longest_session.songs + " songs back to back on " + R.longest_session.date + ".")],
+    () => [el("div", "kicker", "Your listening personality"), el("div", "sub", "You're an"),
+           el("div", "huge", R.persona), el("div", "sub", R.persona_text),
+           facts([[hourLabel(R.peak_hour), "peak hour"], [R.busiest_day + "s", "busiest day"],
+                  [R.top_month.name, "biggest month · " + fmt(R.top_month.plays) + " plays"],
+                  [R.loyalty + "%", "of plays were your top 10 songs"]])],
+    ...(mv.from ? [() => [el("div", "kicker", "Your most predictable move"),
+           el("div", "sub", "After"), el("div", "big", mv.from), el("div", "sub", "by " + mv.from_artist + ", you went to"),
+           el("div", "big", mv.to), el("div", "sub", "by " + mv.to_artist + " — " + mv.count + " times."),
+           el("div", "sub", "Patterns like this are exactly what the next-song model learns.")]] : []),
+    () => {
+      const col = (h, names) => {
+        const c = el("div");
+        c.append(el("h4", "", h));
+        names.forEach((n, i) => c.append(el("p", "", (i + 1) + ". " + n)));
+        return c;
+      };
+      const cols = el("div", "summary cols");
+      cols.append(col("Top artists", R.top_artists.map(a => a.name)), col("Top songs", R.top_songs.map(s => s.name)));
+      return [el("div", "kicker", "Your Year Rewind · " + R.range[0] + " – " + R.range[1]),
+              el("div", "big", "That's a wrap."), cols,
+              facts([[fmt(R.minutes), "minutes listened"], [R.persona, "personality"],
+                     [fmt(R.songs), "songs"], [fmt(R.artists), "artists"]])];
+    },
+  ];
+  return slides;
+}
+
+function drawRewind() {
+  const slides = rewindSlides(D.rewind);
+  const stage = document.getElementById("slide"), bars = document.getElementById("story-bars");
+  const prevBtn = document.getElementById("btn-prev"), nextBtn = document.getElementById("btn-next");
+  bars.replaceChildren(...slides.map(() => el("span")));
+  let i = 0;
+  const go = j => {
+    i = Math.max(0, Math.min(slides.length - 1, j));
+    stage.className = "slide bg-" + (i % 4);
+    stage.replaceChildren(...slides[i]());
+    void stage.offsetWidth; stage.style.animation = "none"; stage.offsetHeight; stage.style.animation = "";
+    [...bars.children].forEach((b, k) => b.classList.toggle("done", k <= i));
+    prevBtn.disabled = i === 0;
+    nextBtn.textContent = i === slides.length - 1 ? "Start over ↺" : "Next →";
+    document.getElementById("story-count").textContent = (i + 1) + " / " + slides.length;
+  };
+  const next = () => go(i === slides.length - 1 ? 0 : i + 1), prev = () => go(i - 1);
+  document.getElementById("story-next").addEventListener("click", next);
+  document.getElementById("story-prev").addEventListener("click", prev);
+  nextBtn.addEventListener("click", next);
+  prevBtn.addEventListener("click", prev);
+  document.getElementById("story").addEventListener("keydown", e => {
+    if (e.key === "ArrowRight") { next(); e.preventDefault(); }
+    if (e.key === "ArrowLeft") { prev(); e.preventDefault(); }
+  });
+  go(0);
+}
+
+const DRAW = { listen: drawListen, rewind: drawRewind, predict: drawPredict, score: drawScore, flow: drawFlow };
 
 fetch("data.json").then(r => r.json()).then(data => {
   D = data;
