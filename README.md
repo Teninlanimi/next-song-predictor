@@ -4,6 +4,8 @@ Predicts the next song you'll play, using your own listening history. The model
 looks at what you just played, what you've been playing lately, and what time it is,
 then returns its top 10 guesses.
 
+**Live demo:** https://next-song-predictor.vercel.app (demo data)
+
 ## Quick start
 
 ```powershell
@@ -25,6 +27,22 @@ Spotify JSON files or a CSV into the sidebar. The files are read on your own com
 | 🔮 Predict next song | Pick a song you just played and see the model's top 10 next guesses with confidence, next to what you actually played after it before |
 | 🏆 Model scoreboard | Every model's top-1 and top-10 hit rate on your most recent sessions, plus which features the ranker leans on |
 | 🌊 Song flow | A Sankey diagram of which artist you move to next |
+
+### Static site (Vercel)
+
+Vercel can't run Streamlit, which needs a server that stays running. So the hosted version
+is a static page in `web/`, with every number computed in advance by `export_web.py`:
+
+```powershell
+.venv\Scripts\python export_web.py     # rewrites web/data.json from the demo data
+```
+
+It has the same four tabs, and the predictions cover every song in the library. It can't train
+on uploaded files. `vercel.json` serves `web/` with no build step, and `.vercelignore` uploads
+only that folder. Pushing to `main` redeploys the site.
+
+> Running `export_web.py --data <your files>` puts your listening history into `web/data.json`.
+> Commit that file only if you're happy for your history to be public.
 
 ## Using your own data
 
@@ -104,6 +122,8 @@ nextsong/models.py    baselines, Markov chain, candidate generation + GBM ranker
 nextsong/evaluate.py  hit@k, MRR, repeat / coverage slices
 nextsong/pipeline.py  clean -> split -> train -> evaluate -> refit, shared by CLI and app
 app.py                Streamlit dashboard (theme in .streamlit/config.toml)
+export_web.py         bake results into web/data.json for the static site
+web/                  static pink & purple dashboard deployed to Vercel
 train.py              train, evaluate, save model.pkl
 predict.py            top-k next-song guesses
 tests/                loader, leakage and model tests

@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Next Song Predictor</title>
+<meta name="description" content="A model that predicts the next song you'll play from your listening history.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎧</text></svg>">
+<script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js"></script>
+<style>
+  :root {
+    --surface: #1c0f2e; --surface-2: #2a1745; --pink: #f0479a; --purple: #8f5cf7;
+    --text: #f6eaff; --text-2: #bba6d6; --line: rgba(246, 234, 255, .08);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--surface); color: var(--text);
+    font-family: Inter, "Segoe UI", system-ui, sans-serif; line-height: 1.45;
+  }
+  .wrap { max-width: 1160px; margin: 0 auto; padding: 28px 16px 60px; }
+  .hero {
+    background: linear-gradient(120deg, var(--pink) 0%, #b14fe0 50%, var(--purple) 100%);
+    border-radius: 18px; padding: 26px 28px; color: #fff;
+  }
+  .hero h1 { margin: 0; font-size: clamp(1.6rem, 4vw, 2.2rem); }
+  .hero p { margin: .35rem 0 0; opacity: .93; }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0 18px; }
+  .pill {
+    display: inline-block; padding: 3px 11px; border-radius: 999px; font-size: .8rem;
+    background: rgba(240, 71, 154, .16); color: #ffc2e1; border: 1px solid rgba(240, 71, 154, .4);
+  }
+  .meta a { color: var(--text-2); font-size: .85rem; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; border-bottom: 1px solid var(--line); margin-bottom: 20px; }
+  .tab {
+    background: var(--surface-2); color: var(--text); border: 0; border-radius: 10px 10px 0 0;
+    padding: 9px 16px; font: inherit; font-size: .92rem; cursor: pointer;
+  }
+  .tab[aria-selected="true"] { background: linear-gradient(120deg, var(--pink), var(--purple)); color: #fff; }
+  .tab:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  .panel[hidden] { display: none; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 22px; }
+  .tile { background: var(--surface-2); border: 1px solid rgba(240, 71, 154, .25); border-radius: 14px; padding: 14px 16px; }
+  .tile .label { color: var(--text-2); font-size: .76rem; text-transform: uppercase; letter-spacing: .05em; }
+  .tile .value { font-size: 1.65rem; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  h3 { font-size: 1.02rem; margin: 6px 0 8px; }
+  h3 small { color: var(--text-2); font-weight: 400; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .grid32 { display: grid; grid-template-columns: 3fr 2fr; gap: 24px; }
+  @media (max-width: 820px) { .grid2, .grid32 { grid-template-columns: 1fr; } }
+  .chart { width: 100%; }
+  .caption { color: var(--text-2); font-size: .85rem; margin: 6px 0 0; }
+  label.field { display: block; font-size: .9rem; margin-bottom: 6px; color: var(--text-2); }
+  input[type="search"] {
+    width: 100%; background: var(--surface-2); color: var(--text); border: 1px solid rgba(143, 92, 247, .5);
+    border-radius: 10px; padding: 10px 12px; font: inherit;
+  }
+  input[type="search"]:focus { outline: 2px solid var(--pink); border-color: transparent; }
+  table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); }
+  th { color: var(--text-2); font-weight: 600; white-space: nowrap; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .table-box { background: var(--surface-2); border-radius: 12px; padding: 4px 6px; overflow-x: auto; }
+  .controls { display: flex; flex-wrap: wrap; gap: 18px 28px; align-items: center; margin-bottom: 8px; }
+  .controls label { font-size: .9rem; color: var(--text-2); display: flex; align-items: center; gap: 10px; }
+  input[type="range"], input[type="checkbox"] { accent-color: var(--pink); }
+  footer { margin-top: 40px; color: var(--text-2); font-size: .82rem; }
+  footer a { color: #ffc2e1; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <h1>🎧 Next Song Predictor</h1>
+    <p>What will you play next? A model trained on a listening history guesses the next song.</p>
+  </header>
+  <div class="meta">
+    <span class="pill" id="demo-pill" hidden>Demo data: generated listening history, not a real person</span>
+    <span class="caption" id="range"></span>
+    <a href="https://github.com/Teninlanimi/next-song-predictor">Code on GitHub →</a>
+  </div>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab" role="tab" aria-selected="true" data-tab="listen">🎶 Listening</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="predict">🔮 Predict next song</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="score">🏆 Model scoreboard</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="flow">🌊 Song flow</button>
+  </nav>
+
+  <section class="panel" id="listen" role="tabpanel">
+    <div class="tiles" id="kpis"></div>
+    <h3>Plays per week</h3>
+    <div class="chart" id="weekly"></div>
+    <div class="grid2">
+      <div><h3>Top artists</h3><div class="chart" id="artists"></div></div>
+      <div><h3>When they listen</h3><div class="chart" id="heat"></div></div>
+    </div>
+  </section>
+
+  <section class="panel" id="predict" role="tabpanel" hidden>
+    <label class="field" for="song">🎵 Just played… (type to search)</label>
+    <input type="search" id="song" list="songs" autocomplete="off">
+    <datalist id="songs"></datalist>
+    <div class="grid32" style="margin-top:18px">
+      <div><h3>Top 10 guesses for the next song</h3><div class="chart" id="guesses"></div></div>
+      <div>
+        <h3>What was played after it before</h3>
+        <div id="before"></div>
+        <p class="caption">Scores are shares of the model's confidence across about 100 candidate songs,
+          so a 20% guess is a strong favourite.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="score" role="tabpanel" hidden>
+    <div class="tiles" id="score-kpis"></div>
+    <h3>How often the real next song was in each model's guesses <small>· tested on the most recent 20% of sessions</small></h3>
+    <div class="chart" id="hits"></div>
+    <div class="grid32">
+      <div><h3>What the learned ranker relies on</h3><div class="chart" id="imp"></div></div>
+      <div>
+        <h3>Full scores (%)</h3>
+        <div class="table-box"><table id="score-table"></table></div>
+        <p class="caption"><b>new song</b> leaves out repeats of the same track, which are easy to guess.
+          <b>mrr@10</b> rewards ranking the right song higher up the list.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="flow" role="tabpanel" hidden>
+    <h3>Which artist comes next</h3>
+    <div class="controls">
+      <label>Artists to show <input type="range" id="flow-n" min="4" max="12" value="8"> <span id="flow-n-val">8</span></label>
+      <label><input type="checkbox" id="flow-same"> Include staying on the same artist</label>
+    </div>
+    <div class="chart" id="sankey"></div>
+    <p class="caption">Left: the artist being played (pink). Right: the artist played next (purple).
+      Wider bands mean that move happens more often. Only moves within a listening session count.</p>
+  </section>
+
+  <footer>
+    Built with Python (pandas, scikit-learn) and Plotly. Models: popularity baselines, a Markov chain and a
+    gradient-boosted ranker, evaluated on a time-based hold-out.
+    <a href="https://github.com/Teninlanimi/next-song-predictor">Source &amp; method</a>.
+  </footer>
+</div>
+
+<script>
+const C = { pink: "#f0479a", purple: "#8f5cf7", text: "#f6eaff", text2: "#bba6d6",
+            grid: "rgba(246,234,255,0.08)", surface: "#1c0f2e", surface2: "#2a1745" };
+const RAMP = ["#2a1745", "#6a2fb0", "#8f45d9", "#b46ef5", "#d9a3ff", "#f5d6ff"];
+const CONFIG = { responsive: true, displayModeBar: false };
+const drawn = new Set();
+let D;
+
+function layout(height, extra = {}) {
+  const axis = { gridcolor: C.grid, zeroline: false, linecolor: C.grid, tickfont: { color: C.text2 }, automargin: true };
+  const { xaxis = {}, yaxis = {}, ...rest } = extra;   // axis overrides merge into the defaults
+  return Object.assign({
+    height, margin: { l: 10, r: 10, t: 10, b: 10 },
+    paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)",
+    font: { color: C.text, family: "Inter, Segoe UI, sans-serif", size: 13 },
+    hoverlabel: { bgcolor: C.surface2, bordercolor: C.pink, font: { color: C.text } },
+    legend: { orientation: "h", y: 1.1, x: 0 }, barcornerradius: 4,
+    xaxis: { ...axis, ...xaxis }, yaxis: { ...axis, ...yaxis },
+  }, rest);
+}
+const fmt = n => n.toLocaleString("en-US");
+function tiles(el, items) {
+  el.replaceChildren(...items.map(([label, value]) => {
+    const t = document.createElement("div"); t.className = "tile";
+    const l = document.createElement("div"); l.className = "label"; l.textContent = label;
+    const v = document.createElement("div"); v.className = "value"; v.textContent = value;
+    t.append(l, v); return t;
+  }));
+}
+function table(el, head, rows, numFrom = 1) {
+  const tr = (cells, tag) => {
+    const r = document.createElement("tr");
+    cells.forEach((c, i) => { const d = document.createElement(tag); d.textContent = c; if (i >= numFrom) d.className = "num"; r.append(d); });
+    return r;
+  };
+  el.replaceChildren(tr(head, "th"), ...rows.map(r => tr(r, "td")));
+}
+
+// ---------------------------------------------------------------- tabs
+const tabs = document.querySelectorAll(".tab");
+function show(name) {
+  tabs.forEach(t => t.setAttribute("aria-selected", t.dataset.tab === name));
+  document.querySelectorAll(".panel").forEach(p => p.hidden = p.id !== name);
+  if (!drawn.has(name)) { drawn.add(name); DRAW[name](); }   // draw on first view so widths are right
+  try { localStorage.setItem("nsp-tab", name); } catch (e) {}
+}
+tabs.forEach(t => t.addEventListener("click", () => show(t.dataset.tab)));
+
+// ---------------------------------------------------------------- tab 1
+function drawListen() {
+  const k = D.kpis;
+  tiles(document.getElementById("kpis"), [["Plays", fmt(k.plays)], ["Songs", fmt(k.songs)],
+    ["Artists", fmt(k.artists)], ["Hours listened", fmt(k.hours)], ["Sessions", fmt(k.sessions)]]);
+
+  Plotly.newPlot("weekly", [{ x: D.weekly.x, y: D.weekly.y, type: "scatter", mode: "lines",
+    line: { color: C.pink, width: 2 }, fill: "tozeroy", fillcolor: "rgba(240,71,154,0.18)",
+    hovertemplate: "Week of %{x|%d %b %Y}<br><b>%{y} plays</b><extra></extra>" }],
+    layout(280, { hovermode: "x unified" }), CONFIG);
+
+  const a = Object.entries(D.top_artists).reverse();
+  Plotly.newPlot("artists", [{ x: a.map(r => r[1]), y: a.map(r => r[0]), type: "bar", orientation: "h",
+    marker: { color: C.purple }, hovertemplate: "%{y}<br><b>%{x} plays</b><extra></extra>" }],
+    layout(380, { bargap: 0.35 }), CONFIG);
+
+  const hours = [...Array(24).keys()].map(h => String(h).padStart(2, "0") + ":00");
+  Plotly.newPlot("heat", [{ z: D.heatmap, x: hours, y: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+    type: "heatmap", xgap: 2, ygap: 2, colorscale: RAMP.map((c, i) => [i / (RAMP.length - 1), c]),
+    colorbar: { title: { text: "Plays" }, tickfont: { color: C.text2 }, thickness: 12 },
+    hovertemplate: "%{y} %{x}<br><b>%{z} plays</b><extra></extra>" }],
+    layout(380, { yaxis: { autorange: "reversed", showgrid: false, tickfont: { color: C.text2 } },
+                  xaxis: { showgrid: false, dtick: 3, tickfont: { color: C.text2 } } }), CONFIG);
+}
+
+// ---------------------------------------------------------------- tab 2
+function drawPredict() {
+  const input = document.getElementById("song");
+  const songs = Object.keys(D.predictions);
+  const list = document.getElementById("songs");
+  list.replaceChildren(...songs.map(s => { const o = document.createElement("option"); o.value = s; return o; }));
+  const update = () => {
+    const p = D.predictions[input.value];
+    if (!p) return;
+    const g = [...p.guesses].reverse();
+    const max = Math.max(...g.map(r => r[1]));
+    Plotly.react("guesses", [{ x: g.map(r => r[1]), y: g.map(r => r[0]), type: "bar", orientation: "h",
+      marker: { color: C.pink }, text: g.map(r => r[1].toFixed(1) + "%"), textposition: "outside",
+      textfont: { color: C.text2 }, cliponaxis: false,
+      hovertemplate: "%{y}<br><b>%{x:.1f}% of the model's confidence</b><extra></extra>" }],
+      layout(420, { bargap: 0.3, xaxis: { gridcolor: C.grid, zeroline: false, tickfont: { color: C.text2 },
+        range: [0, max * 1.28], title: { text: "Share of model confidence (%)", font: { color: C.text2, size: 12 } } },
+        yaxis: { automargin: true, tickfont: { color: C.text2 } } }), CONFIG);
+    const box = document.getElementById("before");
+    if (p.before.length) {
+      const wrap = document.createElement("div"); wrap.className = "table-box";
+      const t = document.createElement("table"); wrap.append(t);
+      table(t, ["Next song", "Times"], p.before);
+      box.replaceChildren(wrap);
+    } else {
+      const c = document.createElement("p"); c.className = "caption";
+      c.textContent = "Nothing was ever played straight after this song, so the model goes on the artist, recent favourites and the time of day.";
+      box.replaceChildren(c);
+    }
+  };
+  input.value = D.last_played;
+  input.addEventListener("input", update);
+  input.addEventListener("change", update);
+  update();
+}
+
+// ---------------------------------------------------------------- tab 3
+function drawScore() {
+  const s = D.scores;
+  tiles(document.getElementById("score-kpis"), [["Predictions tested", fmt(s.n)],
+    ["Same song again", s.repeat_rate + "%"], ["Ceiling (songs seen before)", s.coverage + "%"]]);
+  const col = name => s.values.map(r => r[s.columns.indexOf(name)]);
+  const bar = (name, color, label) => ({ type: "bar", name: label, x: s.models, y: col(name),
+    marker: { color }, text: col(name).map(v => Math.round(v) + "%"), textposition: "outside",
+    textfont: { color: C.text2 }, cliponaxis: false,
+    hovertemplate: "%{x}<br>" + label + ": <b>%{y:.1f}%</b><extra></extra>" });
+  Plotly.newPlot("hits", [bar("hit@1", C.pink, "Top guess right"), bar("hit@10", C.purple, "In top 10")],
+    layout(400, { barmode: "group", bargap: 0.3, bargroupgap: 0.08,
+      yaxis: { gridcolor: C.grid, zeroline: false, tickfont: { color: C.text2 }, range: [0, Math.max(...col("hit@10")) * 1.2],
+               title: { text: "% of test predictions", font: { color: C.text2, size: 12 } } } }), CONFIG);
+
+  const imp = [...D.importance].reverse();
+  Plotly.newPlot("imp", [{ type: "bar", orientation: "h", x: imp.map(r => r[1]), y: imp.map(r => r[0]),
+    marker: { color: imp.map(r => r[1] >= 0 ? C.purple : "#5b4a73") },
+    hovertemplate: "%{y}<br>Top-10 hit rate drops <b>%{x:.1f} pts</b> without it<extra></extra>" }],
+    layout(400, { bargap: 0.3, xaxis: { gridcolor: C.grid, zeroline: false, tickfont: { color: C.text2 },
+      title: { text: "Drop in top-10 hit rate when shuffled (points)", font: { color: C.text2, size: 12 } } } }), CONFIG);
+
+  table(document.getElementById("score-table"), ["Model", ...s.columns.map(c => c.replace("hit@", "top-"))],
+        s.models.map((m, i) => [m, ...s.values[i].map(v => v.toFixed(1))]));
+}
+
+// ---------------------------------------------------------------- tab 4
+function drawFlow() {
+  const nEl = document.getElementById("flow-n"), sameEl = document.getElementById("flow-same");
+  const render = () => {
+    const n = +nEl.value; document.getElementById("flow-n-val").textContent = n;
+    const top = D.flows.artists.slice(0, n), idx = Object.fromEntries(top.map((a, i) => [a, i]));
+    const links = D.flows.links.filter(([a, b]) => a in idx && b in idx && (sameEl.checked || a !== b));
+    Plotly.react("sankey", [{ type: "sankey", arrangement: "snap",
+      node: { label: [...top, ...top], pad: 14, thickness: 16,
+              color: [...top.map(() => C.pink), ...top.map(() => C.purple)], line: { color: C.surface, width: 2 },
+              hovertemplate: "%{label}<br><b>%{value} plays</b><extra></extra>" },
+      link: { source: links.map(l => idx[l[0]]), target: links.map(l => idx[l[1]] + n), value: links.map(l => l[2]),
+              color: "rgba(240,71,154,0.38)",
+              hovertemplate: "%{source.label} → %{target.label}<br><b>%{value} times</b><extra></extra>" } }],
+      layout(520), CONFIG);
+  };
+  nEl.addEventListener("input", render); sameEl.addEventListener("change", render);
+  render();
+}
+
+const DRAW = { listen: drawListen, predict: drawPredict, score: drawScore, flow: drawFlow };
+
+fetch("data.json").then(r => r.json()).then(data => {
+  D = data;
+  document.getElementById("demo-pill").hidden = !D.demo;
+  document.getElementById("range").textContent = D.range[0] + " – " + D.range[1];
+  let start = "listen";
+  try { start = localStorage.getItem("nsp-tab") || "listen"; } catch (e) {}
+  show(DRAW[start] ? start : "listen");
+}).catch(() => {
+  document.getElementById("listen").textContent = "Couldn't load data.json. Run export_web.py first.";
+});
+</script>
+</body>
+</html>

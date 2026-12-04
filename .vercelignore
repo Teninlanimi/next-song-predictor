@@ -1,0 +1,4 @@
+# Only the static site goes to Vercel
+/*
+!web
+!vercel.json

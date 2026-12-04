@@ -7,3 +7,8 @@ data/
 my_spotify_data/
 *.json
 *.csv
+!web/data.json
+
+.vercel
+.env*
+!vercel.json
