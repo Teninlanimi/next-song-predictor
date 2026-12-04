@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+.pytest_cache/
+model.pkl
+# your listening history is personal - keep it out of git
+data/
+my_spotify_data/
+*.json
+*.csv

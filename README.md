@@ -1,0 +1,93 @@
+# Next Song Predictor
+
+Predicts the next song you'll play, using your own listening history. The model
+looks at what you just played, what you've been playing lately, and what time it is,
+then returns its top 10 guesses.
+
+## Quick start
+
+```powershell
+py -3.13 -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python train.py --synthetic        # demo on generated data
+.venv\Scripts\python predict.py                  # top 10 guesses for the next song
+```
+
+## Using your own data
+
+**Spotify (best):** go to Spotify → Account → Privacy settings → *Download your data*.
+- *Account data* arrives in about 5 days and covers the last year (`StreamingHistory_music_*.json`).
+- *Extended streaming history* takes up to 30 days and covers your whole account
+  (`Streaming_History_Audio_*.json`). It also records **why** each track started, so
+  `--choices-only` can keep just the songs you picked yourself and drop autoplay.
+
+Unzip the export into this folder and run:
+
+```powershell
+.venv\Scripts\python train.py --data my_spotify_data
+```
+
+**Anything else** (Last.fm, Apple Music, Boomplay, Audiomack): save a CSV with the columns
+`timestamp,artist,track` and pass it with `--data plays.csv`.
+
+Then:
+
+```powershell
+.venv\Scripts\python predict.py --after "Asake - Lonely At The Top"
+```
+
+## How it works
+
+1. **Clean:** plays under 30 seconds count as skips and are dropped, and so are podcasts.
+2. **Sessions:** a gap of 30 minutes or more starts a new listening session. The task is to
+   predict each song in a session from the songs before it.
+3. **Time split:** older sessions are used for training and the most recent 20% for testing.
+   A random split would let the model learn from songs played *after* the one it is guessing.
+4. **Models:** each one is compared with simple baselines:
+
+| Model | Idea |
+|---|---|
+| Most played (all time / recently) | Recommend your favourites |
+| Repeat last song | You'll play it again |
+| Markov chain | What usually came after the previous song? |
+| **Learned ranker** | Picks about 100 candidate songs, then a gradient-boosted model scores them on 11 features (transition probability, artist-to-artist flow, how long since you played it, time-of-day fit, ...) |
+
+**Leakage guard:** if the ranker learned from the same plays that its transition counts
+came from, the "what follows what" feature would already contain the answer. So the training
+period is split in two: counts come from the first 75%, and the ranker learns on the last 25%.
+
+## Results on synthetic data
+
+These numbers only show that the pipeline works. They say nothing about how well it predicts a real person.
+
+| Model | hit@1 | hit@10 | hit@10, excluding repeats |
+|---|---|---|---|
+| Most played (all time) | 0.045 | 0.143 | 0.110 |
+| Repeat last song | 0.149 | 0.234 | 0.100 |
+| Markov chain | 0.135 | 0.399 | 0.334 |
+| **Learned ranker** | **0.152** | **0.485** | **0.396** |
+
+`hit@10` means the song you actually played was in the model's top 10 guesses.
+The "excluding repeats" column matters because playing the same song twice is easy to predict
+and can make a model look better than it is. `train.py` also prints **coverage**, the share of
+test plays that were songs seen in training. No model here can guess a song you've never played,
+so coverage is the ceiling for every score.
+
+## Limits / next steps
+
+- **New songs:** it can't recommend music you've never heard, because it predicts from your history, not from a catalogue.
+- **Sequence model:** a GRU or SASRec-style transformer could learn longer patterns, but it needs
+  much more history than one person usually has.
+- **Audio features:** adding genre, tempo or energy (for example from a public dataset) would help with songs you rarely play.
+
+## Project layout
+
+```
+nextsong/data.py      load Spotify JSON / CSV, clean, sessionize, time split
+nextsong/synth.py     synthetic listening history generator
+nextsong/models.py    baselines, Markov chain, candidate generation + GBM ranker
+nextsong/evaluate.py  hit@k, MRR, repeat / coverage slices
+train.py              train, evaluate, save model.pkl
+predict.py            top-k next-song guesses
+tests/                loader, leakage and model tests
+```
