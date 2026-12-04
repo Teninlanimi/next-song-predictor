@@ -1,4 +1,6 @@
 pandas>=2.2
 numpy>=1.26
 scikit-learn>=1.5
+streamlit>=1.40
+plotly>=5.19
 pytest>=8

@@ -271,10 +271,16 @@ class Ranker:
         return self
 
     def predict(self, ctx: Context, k: int = 10) -> list:
+        top = [t for t, _ in self.scored(ctx, k)]
+        return _fill(top, self.fallback.predict(ctx, k), k)
+
+    def scored(self, ctx: Context, k: int = 10) -> list[tuple[str, float]]:
+        """Top-k candidates with the model's score, normalised to sum to 1 over all candidates."""
         cands = candidates(self.stats, ctx)
         scores = self.model.predict_proba(featurize(self.stats, ctx, cands))[:, 1]
-        order = np.argsort(-scores, kind="stable")
-        return _fill([cands[i] for i in order[:k]], self.fallback.predict(ctx, k), k)
+        scores = scores / scores.sum() if scores.sum() > 0 else scores
+        order = np.argsort(-scores, kind="stable")[:k]
+        return [(cands[i], float(scores[i])) for i in order]
 
     def feature_importance(self, stats: Stats, plays: pd.DataFrame, n_contexts: int = 300) -> pd.Series:
         """Permutation importance on held-out contexts: how much worse does the ranking

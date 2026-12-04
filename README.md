@@ -11,7 +11,20 @@ py -3.13 -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 .venv\Scripts\python train.py --synthetic        # demo on generated data
 .venv\Scripts\python predict.py                  # top 10 guesses for the next song
+.venv\Scripts\python -m streamlit run app.py     # pink & purple dashboard
 ```
+
+## Dashboard
+
+`streamlit run app.py` opens a dashboard in your browser. Use the demo data, or drop your
+Spotify JSON files or a CSV into the sidebar. The files are read on your own computer and never uploaded anywhere.
+
+| Tab | What it shows |
+|---|---|
+| 🎶 Your listening | Plays, songs, artists and hours listened; plays per week; top artists; a day × hour heatmap of when you listen |
+| 🔮 Predict next song | Pick a song you just played and see the model's top 10 next guesses with confidence, next to what you actually played after it before |
+| 🏆 Model scoreboard | Every model's top-1 and top-10 hit rate on your most recent sessions, plus which features the ranker leans on |
+| 🌊 Song flow | A Sankey diagram of which artist you move to next |
 
 ## Using your own data
 
@@ -65,7 +78,9 @@ These numbers only show that the pipeline works. They say nothing about how well
 | Most played (all time) | 0.045 | 0.143 | 0.110 |
 | Repeat last song | 0.149 | 0.234 | 0.100 |
 | Markov chain | 0.135 | 0.399 | 0.334 |
-| **Learned ranker** | **0.152** | **0.485** | **0.396** |
+| **Learned ranker** | **0.144** | **0.485** | **0.396** |
+
+The ranker's scores can move by about a point between runs, because gradient boosting adds numbers up across several CPU threads.
 
 `hit@10` means the song you actually played was in the model's top 10 guesses.
 The "excluding repeats" column matters because playing the same song twice is easy to predict
@@ -87,6 +102,8 @@ nextsong/data.py      load Spotify JSON / CSV, clean, sessionize, time split
 nextsong/synth.py     synthetic listening history generator
 nextsong/models.py    baselines, Markov chain, candidate generation + GBM ranker
 nextsong/evaluate.py  hit@k, MRR, repeat / coverage slices
+nextsong/pipeline.py  clean -> split -> train -> evaluate -> refit, shared by CLI and app
+app.py                Streamlit dashboard (theme in .streamlit/config.toml)
 train.py              train, evaluate, save model.pkl
 predict.py            top-k next-song guesses
 tests/                loader, leakage and model tests

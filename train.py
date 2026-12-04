@@ -13,9 +13,8 @@ import time
 
 import pandas as pd
 
-from nextsong.data import add_sessions, clean, load_history, time_split
-from nextsong.evaluate import evaluate
-from nextsong.models import Markov, Popularity, Ranker, RecentPopularity, RepeatLast, Stats
+from nextsong import pipeline
+from nextsong.data import load_history
 from nextsong.synth import make_history
 
 
@@ -33,41 +32,30 @@ def main():
     args = ap.parse_args()
 
     t0 = time.time()
-    plays = make_history() if args.synthetic else load_history(args.data)
-    plays = add_sessions(clean(plays, min_ms=args.min_seconds * 1000, choices_only=args.choices_only))
-    train, test = time_split(plays, args.test_frac)
+    raw = make_history() if args.synthetic else load_history(args.data)
+    r = pipeline.run(raw, args.min_seconds, args.choices_only, args.test_frac, args.max_eval)
+    plays = r.plays
+
     print(f"{len(plays):,} plays | {plays['track'].nunique():,} tracks | "
           f"{plays['session'].nunique():,} sessions | {plays['ts'].min():%Y-%m-%d} -> {plays['ts'].max():%Y-%m-%d}")
-    print(f"train: {len(train):,} plays up to {train['ts'].max():%Y-%m-%d} | "
-          f"test: {len(test):,} plays after that\n")
+    print(f"train: {len(r.train):,} plays up to {r.train['ts'].max():%Y-%m-%d} | "
+          f"test: {len(r.test):,} plays after that\n")
     if args.synthetic:
         print("NOTE: synthetic data - these scores show the pipeline works, not how well it knows *you*.\n")
 
-    stats = Stats(train)
-    ranker = Ranker()
-    models = [m.fit(stats, train) for m in (Popularity(), RecentPopularity(), RepeatLast(), Markov(), ranker)]
-
-    test_mask = pd.Series(False, index=plays.index)
-    test_mask[test.index] = True
-    table = evaluate(models, plays, test_mask, known=set(train["track"]), max_contexts=args.max_eval)
-
-    a = table.attrs
+    a = r.scores.attrs
     print(f"Scored {a['n']:,} next-song predictions in the test period.")
     print(f"  {a['repeat_rate']:.0%} of them were the same song again; "
           f"{a['coverage']:.0%} were songs seen during training (the ceiling for every model).\n")
     with pd.option_context("display.float_format", "{:.3f}".format, "display.width", 120):
-        print(table.to_string())
+        print(r.scores.to_string())
 
     print("\nWhat the ranker relies on (drop in hit@10 when the feature is shuffled):")
-    imp = ranker.feature_importance(stats, test)
-    for f, v in imp.items():
+    for f, v in r.importance.items():
         print(f"  {f:<16} {v:+.3f}")
 
-    # Final model: refit on everything so predictions use your latest listening.
-    full_stats = Stats(plays)
-    final = Ranker().fit(full_stats, plays)
     with open(args.out, "wb") as fh:
-        pickle.dump({"model": final, "plays": plays}, fh)
+        pickle.dump({"model": r.final, "plays": plays}, fh)
     print(f"\nSaved model trained on all {len(plays):,} plays to {args.out}  ({time.time() - t0:.0f}s total)")
 
 
